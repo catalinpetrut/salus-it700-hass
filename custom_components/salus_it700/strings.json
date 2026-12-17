@@ -1,0 +1,91 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Salus thermostat",
+        "description": "Uses the read-only Salus Open API (EU Data Act). The device code looks like SAWZ600GW-\u2026-IT700TX-\u2026.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "device_code": "Device code",
+          "api_url": "API address"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the Salus password for {email}.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Wrong email or password.",
+      "cannot_connect": "Could not reach the Salus cloud, or the device code is wrong.",
+      "rate_limited": "The Salus API is rate-limiting this account. Try again in an hour."
+    },
+    "abort": {
+      "already_configured": "This thermostat is already set up.",
+      "reauth_successful": "Signed in again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Salus options",
+        "data": {
+          "scan_minutes": "Update every (minutes)",
+          "history_hours": "Hours of history to fetch",
+          "kwh_per_burner_minute": "Heat per burner-minute (kWh)",
+          "boiler_efficiency": "Boiler efficiency",
+          "kwh_per_m3": "Gas energy per m\u00b3 (kWh)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "rate_limited": {
+      "title": "Salus API rate limit",
+      "description": "The Salus cloud answered 'too many requests'. Updates are slowed down automatically and return to normal when it recovers."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperature"
+      },
+      "heating_setpoint": {
+        "name": "Heating setpoint"
+      },
+      "heating_minutes_today": {
+        "name": "Heating today"
+      },
+      "heating_starts_today": {
+        "name": "Burner starts today"
+      },
+      "last_cycle": {
+        "name": "Last cycle"
+      },
+      "average_cycle_today": {
+        "name": "Average cycle today"
+      },
+      "heat_today": {
+        "name": "Heat delivered today"
+      },
+      "gas_today": {
+        "name": "Gas today"
+      },
+      "gas_volume_today": {
+        "name": "Gas volume today"
+      },
+      "history": {
+        "name": "History"
+      }
+    },
+    "binary_sensor": {
+      "heating": {
+        "name": "Heating"
+      }
+    }
+  }
+}
