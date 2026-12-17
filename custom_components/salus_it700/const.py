@@ -26,6 +26,11 @@ STATS_BACKFILL_DAYS = 7             # hours re-sent to long-term statistics on e
 ATTRIBUTE_HOURS = 96                # history exposed as the 'properties' attribute
 
 BACKOFF_MAX = timedelta(minutes=60)
+# Incremental fetch: normally ask only for events since the last good fetch minus
+# this overlap (catches records Salus adds late). After a longer gap, or on start,
+# fetch the full history window again to fill the hole.
+FETCH_OVERLAP = timedelta(hours=1)
+FULL_FETCH_AFTER = timedelta(hours=1)
 
 PROP_TEMPERATURE = "current_temperature"
 PROP_SETPOINT = "heating_setpoint"

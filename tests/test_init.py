@@ -86,3 +86,36 @@ async def test_statistics_written(recorder_mock, enable_custom_integrations, has
         statistics_during_period, hass, start, end, {sid}, "hour", None, {"state", "sum"})
     rows = stats[sid]
     assert abs(sum(r["state"] for r in rows) - 120) < 1     # 14 Dec local day = 120 burner minutes
+
+
+@pytest.mark.freeze_time("2026-12-15T08:00:00+00:00")
+async def test_incremental_fetch(enable_custom_integrations, hass: HomeAssistant, aioclient_mock, freezer: FrozenDateTimeFactory) -> None:
+    """First fetch takes 96 h; the next ones only since the last fetch minus 1 h;
+    after a gap of over 1 h it takes 96 h again."""
+    from datetime import timedelta
+    from custom_components.salus_it700.coordinator import SalusCoordinator  # noqa: F401
+
+    await hass.config.async_set_time_zone("Europe/Bucharest")
+    _mock_api(aioclient_mock)
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=DEVICE, title="Salus IT700TX")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+
+    def starts():
+        return [str(c[1].query["start_date"]) for c in aioclient_mock.mock_calls if "history" in str(c[1])]
+
+    assert starts()[-1] == "2026-12-11T08:00:00Z"          # first run: 96 h
+
+    freezer.tick(timedelta(minutes=5))
+    await coord.async_refresh()
+    assert starts()[-1] == "2026-12-15T07:00:00Z"          # last ok 08:00 minus 1 h
+
+    freezer.tick(timedelta(minutes=5))
+    await coord.async_refresh()
+    assert starts()[-1] == "2026-12-15T07:05:00Z"
+
+    freezer.tick(timedelta(hours=3))                         # HA was busy / offline
+    await coord.async_refresh()
+    assert starts()[-1] == "2026-12-11T11:10:00Z"          # full 96 h again

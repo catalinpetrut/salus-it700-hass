@@ -52,13 +52,19 @@ Settings → Devices & services → **Add integration** → *Salus IT700 (Open A
   `SAWZ600GW-0011223344AA-IT700TX-0011223344556677` (gateway + thermostat)
 
 **Options** (Configure): update interval (default 5 min, minimum 2), hours of history to
-fetch (default 96), heat per burner-minute (default 0.08 kWh, about 4.8 kW), boiler
+fetch on start or after a gap (default 96), heat per burner-minute (default 0.08 kWh, about 4.8 kW), boiler
 efficiency (0.95), gas energy per m³ (10.6 kWh).
 
 ## API use
 
-Each update makes 1–2 requests (the token is reused, login only when it expires). At the
-default 5 minutes that is about 12–24 requests per hour; the API allows about 100. On HTTP 429
+Each update normally makes **one request**: it asks only for events since the previous
+fetch (minus 1 hour of overlap, for records Salus adds late). The token is reused and a
+login happens only when it expires. At the default 5 minutes that is about 12 requests per
+hour; the API allows about 100.
+
+On start, and after a gap of more than 1 hour (HA offline, cloud outage), it fetches the
+full window again (default 96 hours, about what the Salus cloud keeps), so the gap is filled
+automatically. On HTTP 429
 the integration slows down automatically and shows a Repairs notice until it recovers.
 
 ## Using the history attribute in ApexCharts

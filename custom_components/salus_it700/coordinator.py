@@ -32,6 +32,8 @@ from .const import (
     DEFAULT_KWH_PER_MIN,
     DEFAULT_SCAN_MINUTES,
     DOMAIN,
+    FETCH_OVERLAP,
+    FULL_FETCH_AFTER,
     STATS_BACKFILL_DAYS,
 )
 
@@ -71,6 +73,7 @@ class SalusCoordinator(DataUpdateCoordinator[SalusData]):
         self._store: Store[dict] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.events")
         self.archive: dict[str, dict[str, dict]] = {}
         self._loaded = False
+        self._last_ok: datetime | None = None  # last successful fetch (this run of HA)
         self.last_error: str | None = None
 
     # ---- options ----
@@ -88,7 +91,7 @@ class SalusCoordinator(DataUpdateCoordinator[SalusData]):
             self._loaded = True
 
         now = dt_util.utcnow()
-        start = now - timedelta(hours=self._opt(CONF_HISTORY_HOURS, DEFAULT_HISTORY_HOURS))
+        start = self.fetch_start(now)
         try:
             data = await self.api.history(self.device_code, start, now)
         except SalusAuthError as err:
@@ -102,6 +105,7 @@ class SalusCoordinator(DataUpdateCoordinator[SalusData]):
             self.last_error = str(err)
             raise UpdateFailed(f"Salus cloud error: {err}") from err
 
+        self._last_ok = now
         self.update_interval = self._scan
         self._issue(False)
         self.last_error = None
@@ -117,6 +121,13 @@ class SalusCoordinator(DataUpdateCoordinator[SalusData]):
         except Exception:  # noqa: BLE001 - statistics must never break the sensors
             _LOGGER.exception("Could not write Salus long-term statistics")
         return result
+
+    def fetch_start(self, now: datetime) -> datetime:
+        """Start of the window to fetch: incremental normally, full after a gap."""
+        full = now - timedelta(hours=self._opt(CONF_HISTORY_HOURS, DEFAULT_HISTORY_HOURS))
+        if self._last_ok is None or now - self._last_ok > FULL_FETCH_AFTER:
+            return full
+        return max(full, self._last_ok - FETCH_OVERLAP)
 
     def _compute(self, now: datetime) -> SalusData:
         ps = h.pulses(self.archive)
