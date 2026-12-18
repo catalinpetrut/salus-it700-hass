@@ -1,12 +1,18 @@
 # Salus IT700 (Open API) for Home Assistant
 
-A read-only Home Assistant integration for Salus IT600/IT700 thermostats (for example the
-IT700TX with the SAWZ600GW gateway), using the **Salus Open API** that Salus provides under the
-EU Data Act.
+A read-only Home Assistant integration for Salus thermostats, using the **Salus Open API**
+that Salus provides under the EU Data Act.
 
 It reads the thermostat's change history (temperature, setpoint, burner on/off) with the
 **exact times Salus recorded**, keeps it permanently, and turns it into sensors and
 long-term statistics.
+
+## Supported devices
+
+| Device | Status |
+|---|---|
+| IT700TX thermostat with SAWZ600GW gateway | **Tested**, used daily |
+| Other Salus thermostats on the Open API (IT600 family, other gateways) | **Untested.** May work if the API reports `current_temperature`, `heating_setpoint` and `running_state`; otherwise some sensors stay *unknown*. Please open an issue with the **Download diagnostics** file |
 
 > Not affiliated with Salus. The Open API is read-only, so this integration cannot change
 > setpoints or schedules.
@@ -76,7 +82,7 @@ SAWZ600GW - 0011223344AA - IT700TX - 0011223344556677
 
 - **Gateway part:** the gateway model (e.g. `SAWZ600GW`) and its MAC address, 12 hex
   characters in capitals, without colons. The MAC is usually printed on the gateway's label.
-- **Thermostat part:** the thermostat model (e.g. `IT700TX`, `IT600` variants) and its
+- **Thermostat part:** the thermostat model (e.g. `IT700TX`) and its
   16-character Zigbee ID.
 - The Open API's device information for your account includes it as the `device_code`
   field, so if you have used the Open API before (for example through the documentation
