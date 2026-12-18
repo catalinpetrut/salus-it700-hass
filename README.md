@@ -32,6 +32,26 @@ graph card or ApexCharts `statistics:`.
 event in Home Assistant's `.storage` (about 400 days), so the history survives the cloud's
 limit and is included in Home Assistant backups.
 
+## How it works
+
+```mermaid
+flowchart TD
+    cloud["Salus cloud (Open API)<br/>keeps ~4 days"]
+    subgraph ha["Salus IT700 integration (inside Home Assistant)"]
+        timer["Timer<br/>every 5 min"] --> fetch["Fetch<br/>since last fetch − 1 h"]
+        full["Full fetch: 96 h<br/>on start or after a gap > 1 h"] -.-> fetch
+        fetch --> archive["Archive in .storage<br/>kept ~400 days, in backups"]
+        archive --> compute["Compute<br/>burner pulses, heat, gas"]
+    end
+    cloud --> fetch
+    compute --> entities["Entities<br/>temperature, setpoint, heating, today's totals"]
+    compute --> stats["Long-term statistics<br/>exact hourly burner minutes and gas"]
+    compute --> hist["History attribute<br/>last 4 days, for custom charts"]
+```
+
+Everything shown in Home Assistant is calculated from the local archive, so restarts and
+cloud outages shorter than ~4 days leave no gaps.
+
 ## Install
 
 ### HACS (custom repository)
@@ -43,12 +63,71 @@ limit and is included in Home Assistant backups.
 
 Copy `custom_components/salus_it700` into your `/config/custom_components/` and restart.
 
+## Finding your device code
+
+The Open API identifies a thermostat by a **device code** made of the gateway and the
+thermostat, each as *model-ID*:
+
+```
+SAWZ600GW - 0011223344AA - IT700TX - 0011223344556677
+ gateway     gateway MAC   thermostat  thermostat ID
+```
+(written without the spaces: `SAWZ600GW-0011223344AA-IT700TX-0011223344556677`)
+
+- **Gateway part:** the gateway model (e.g. `SAWZ600GW`) and its MAC address, 12 hex
+  characters in capitals, without colons. The MAC is usually printed on the gateway's label.
+- **Thermostat part:** the thermostat model (e.g. `IT700TX`, `IT600` variants) and its
+  16-character Zigbee ID.
+- The Open API's device information for your account includes it as the `device_code`
+  field, so if you have used the Open API before (for example through the documentation
+  that came with your Data Act access), copy it from there.
+
+The login is the same email and password as the **Salus Premium** app / website.
+
+### Check it before setting up
+
+From a shell with `curl` and `python3` (a Linux PC, WSL on Windows, or Home Assistant's
+*Advanced SSH & Web Terminal* add-on), put your code in `DEVICE_CODE` and run:
+
+```bash
+API=https://openapi-eu.salusconnect.io
+DEVICE_CODE=SAWZ600GW-0011223344AA-IT700TX-0011223344556677
+read -p "Salus email: " E; read -sp "Password: " P; echo
+TOKEN=$(curl -s "$API/login" -H 'Content-Type: application/json' \
+  -d "$(python3 -c 'import json,sys; print(json.dumps({"email":sys.argv[1],"password":sys.argv[2]}))' "$E" "$P")" |
+  python3 -c '
+import json, sys
+def find(o):
+    if isinstance(o, dict):
+        for k in ("access_token", "token", "id_token", "bearer_token", "jwt"):
+            if isinstance(o.get(k), str): return o[k]
+        for v in o.values():
+            t = find(v)
+            if t: return t
+print(find(json.load(sys.stdin)) or "")')
+[ -n "$TOKEN" ] && echo "Login OK" || echo "Login failed: check email and password"
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$API/premium-lite/history/$DEVICE_CODE?$(python3 -c '
+from datetime import datetime, timedelta, timezone as tz
+n = datetime.now(tz.utc); f = "%Y-%m-%dT%H:%M:%SZ"
+print(f"start_date={(n - timedelta(hours=6)).strftime(f)}&end_date={n.strftime(f)}&limit=5")')" |
+  head -c 600; echo
+```
+
+- **Login OK** and a few records with `"at"`, `"old_value"`, `"value"`: the code is right.
+- **Login failed:** wrong email or password (the integration would say *Wrong email or password*).
+- **Login OK but an error, 404 or no `properties`:** the device code is wrong (the
+  integration would say *Could not reach the Salus cloud, or the device code is wrong*).
+  Check capitals, dashes and that the gateway and thermostat parts are in this order.
+
+The password is only read into the shell for this check; nothing is saved.
+
 ## Set up
 
 Settings → Devices & services → **Add integration** → *Salus IT700 (Open API)*, then enter:
 
 - your Salus account email and password
-- the **device code**, as used by the Open API, e.g.
+- the **device code** (see [Finding your device code](#finding-your-device-code)), e.g.
   `SAWZ600GW-0011223344AA-IT700TX-0011223344556677` (gateway + thermostat)
 
 **Options** (Configure): update interval (default 5 min, minimum 2), hours of history to
