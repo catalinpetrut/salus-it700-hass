@@ -84,11 +84,24 @@ SAWZ600GW - 0011223344AA - IT700TX - 0011223344556677
   characters in capitals, without colons. The MAC is usually printed on the gateway's label.
 - **Thermostat part:** the thermostat model (e.g. `IT700TX`) and its
   16-character Zigbee ID.
-- The Open API's device information for your account includes it as the `device_code`
-  field, so if you have used the Open API before (for example through the documentation
-  that came with your Data Act access), copy it from there.
 
 The login is the same email and password as the **Salus Premium** app / website.
+
+### Get it from the Salus Open API page (no tools needed)
+
+1. Open the API documentation: <https://openapi-eu.salusconnect.io/docs/>
+2. **Auth → POST /login** → *Try it out* → enter your email and password → *Execute*.
+   Copy the token from the response (the long text after `access_token`/`token`).
+3. Click **Authorize** (top right, or any lock icon), paste the token, *Authorize*, *Close*.
+4. **Premium Lite → GET /premium-lite/gateways** → *Try it out* → *Execute*.
+   Note your gateway's `gateway_code` from the response.
+5. **GET /premium-lite/gateways/{gateway_code}/devices** → *Try it out* → paste the gateway
+   code → *Execute*. Each thermostat in the response has its **`device_code`**
+   (e.g. `SAWZ600GW-0011223344AA-IT700TX-0011223344556677`). That is the code you need.
+
+Optional: **GET /premium-lite/devices/{device_code}** shows the thermostat's current
+temperature, setpoint and `running_state`; if those are there, the integration will work
+with it.
 
 ### Check it before setting up
 
